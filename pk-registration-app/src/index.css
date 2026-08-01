@@ -1,0 +1,86 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #f6efe6;
+  --bg-alt: #efe5d8;
+  --surface: rgba(255, 251, 245, 0.86);
+  --surface-strong: #fffaf4;
+  --text: #1f1a17;
+  --muted: #6f6259;
+  --gold: #b88938;
+  --gold-deep: #7c5c22;
+  --sand: #f4dcc3;
+  --rose: #b96b5a;
+  --line: rgba(98, 74, 52, 0.14);
+  --shadow: 0 24px 80px rgba(78, 54, 28, 0.12);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  font-family: 'Manrope', sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at top left, rgba(185, 107, 90, 0.16), transparent 30%),
+    radial-gradient(circle at top right, rgba(184, 137, 56, 0.16), transparent 28%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-alt) 100%);
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(255,255,255,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.18) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(circle at center, black 28%, transparent 92%);
+  opacity: 0.25;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+a,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+  transform: none;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid rgba(184, 137, 56, 0.55);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(184, 137, 56, 0.24);
+}
