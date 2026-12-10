@@ -20,11 +20,6 @@ const homeMessages = [
 ]
 
 const Home = () => {
-  const registrationOrigin = import.meta.env.PROD
-    ? 'https://pk-s-reg-app.vercel.app'
-    : window.location.origin
-  const registrationUrl = new URL('/register', registrationOrigin).toString()
-
   return (
     <div style={pageShell}>
       <section style={heroGrid}>
@@ -89,7 +84,7 @@ const Home = () => {
 
         <div style={qrCard}>
           <img
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(registrationUrl)}`}
+            src="/QR-Code.png"
             alt="Registration QR code"
             style={qrImage}
           />
