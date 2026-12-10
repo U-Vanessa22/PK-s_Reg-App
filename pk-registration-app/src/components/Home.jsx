@@ -20,7 +20,10 @@ const homeMessages = [
 ]
 
 const Home = () => {
-  const registrationUrl = `${window.location.origin}/register`
+  const registrationOrigin = import.meta.env.PROD
+    ? 'https://pk-s-reg-app.vercel.app'
+    : window.location.origin
+  const registrationUrl = new URL('/register', registrationOrigin).toString()
 
   return (
     <div style={pageShell}>

@@ -37,6 +37,7 @@ Only users listed in `admin_users` can access the dashboard data. The dashboard 
 - Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Vercel environment variables for the deployments you use.
 - Keep `.env` out of Git. Do not configure or deploy a service-role key.
 - `vercel.json` rewrites client-side routes such as `/register` to the app entry point.
+- Production QR codes always point to `https://pk-s-reg-app.vercel.app/register`; update the production URL in `src/components/Home.jsx` if the domain changes.
 - After running the Supabase security SQL and creating an admin, disable Vercel deployment protection for Production only if the registration page should be public. The dashboard remains protected by Supabase Auth and row-level security. Preview deployments can stay protected.
 
 ## Checks
