@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, hasSupabaseConfig } from '../services/supabase'
 
 const Dashboard = () => {
@@ -9,33 +9,81 @@ const Dashboard = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [filterDate, setFilterDate] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
+  const [session, setSession] = useState(null)
+  const [sessionLoading, setSessionLoading] = useState(true)
+  const [adminCheckLoading, setAdminCheckLoading] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [adminEmail, setAdminEmail] = useState('')
   const [adminPassword, setAdminPassword] = useState('')
-  const [isUnlocked, setIsUnlocked] = useState(false)
-  const [unlockError, setUnlockError] = useState('')
-  const expectedPassword = import.meta.env.VITE_DASHBOARD_PASSWORD || 'pk-admin'
+  const [authMessage, setAuthMessage] = useState('')
 
   useEffect(() => {
-    if (isUnlocked) {
-      fetchRegistrations()
-    }
-  }, [isUnlocked])
-
-  const handleUnlock = (event) => {
-    event.preventDefault()
-
-    if (adminPassword === expectedPassword) {
-      setIsUnlocked(true)
-      setUnlockError('')
+    if (!hasSupabaseConfig || !supabase) {
+      setSessionLoading(false)
       return
     }
 
-    setUnlockError('Incorrect password. Please try again.')
-  }
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return
+      setSession(nextSession)
+      setSessionLoading(false)
+    })
 
-  const fetchRegistrations = async () => {
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return
+      if (error) setAuthMessage(error.message)
+      setSession(data.session)
+      setSessionLoading(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (sessionLoading) return
+
+    if (!session?.user || !supabase) {
+      setIsAdmin(false)
+      setAdminCheckLoading(false)
+      setRegistrations([])
+      return
+    }
+
+    let active = true
+    setAdminCheckLoading(true)
+    supabase
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setIsAdmin(false)
+          setAuthMessage(`Could not verify admin access: ${error.message}`)
+        } else if (!data) {
+          setIsAdmin(false)
+          setAuthMessage('This account is not authorized to access the dashboard.')
+        } else {
+          setIsAdmin(true)
+          setAuthMessage('')
+        }
+        setAdminCheckLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [session, sessionLoading])
+
+  const fetchRegistrations = useCallback(async () => {
     if (!hasSupabaseConfig || !supabase) {
       setRegistrations([])
-      setStatusMessage('Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env to load dashboard records.')
+      setStatusMessage('Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable the dashboard.')
       setLoading(false)
       return
     }
@@ -55,6 +103,46 @@ const Dashboard = () => {
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  useEffect(() => {
+    if (isAdmin) void fetchRegistrations()
+  }, [isAdmin, fetchRegistrations])
+
+  const handleLogin = async (event) => {
+    event.preventDefault()
+    setAuthMessage('')
+
+    if (!supabase) {
+      setAuthMessage('Supabase is not configured.')
+      return
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: adminEmail.trim(),
+        password: adminPassword
+      })
+
+      if (error) throw error
+      setSession(data.session)
+      setAdminPassword('')
+    } catch (error) {
+      setAuthMessage(error.message)
+    }
+  }
+
+  const handleSignOut = async () => {
+    if (!supabase) return
+
+    const { error } = await supabase.auth.signOut()
+    if (error) {
+      setAuthMessage(error.message)
+      return
+    }
+
+    setSession(null)
+    setRegistrations([])
   }
 
   const handleDelete = async (id) => {
@@ -143,15 +231,43 @@ const Dashboard = () => {
   const savedCount = registrations.filter((registration) => registration.saved === 'Yes' || registration.saved === true).length
   const baptizedCount = registrations.filter((registration) => registration.baptized === 'Yes' || registration.baptized === true).length
 
-  if (!isUnlocked) {
+  if (sessionLoading || (session && adminCheckLoading)) {
     return (
       <div style={stateShell}>
-        <form onSubmit={handleUnlock} style={unlockCard}>
+        <div style={stateCard}>Checking dashboard access...</div>
+      </div>
+    )
+  }
+
+  if (!hasSupabaseConfig || !supabase) {
+    return (
+      <div style={stateShell}>
+        <div style={stateCard}>Supabase is not configured. Add the Supabase URL and publishable key to enable dashboard access.</div>
+      </div>
+    )
+  }
+
+  if (!session) {
+    return (
+      <div style={stateShell}>
+        <form onSubmit={handleLogin} style={unlockCard}>
           <p style={eyebrow}>Admin access</p>
-          <h1 style={unlockTitle}>Dashboard password required</h1>
+          <h1 style={unlockTitle}>Admin sign in</h1>
           <p style={lead}>
-            Enter the admin password to view and manage registration data.
+            Sign in with an authorized admin account to view and manage registration data.
           </p>
+
+          <label style={unlockField}>
+            <span style={unlockLabel}>Email</span>
+            <input
+              type="email"
+              value={adminEmail}
+              onChange={(event) => setAdminEmail(event.target.value)}
+              style={filterInput}
+              autoComplete="username"
+              required
+            />
+          </label>
 
           <label style={unlockField}>
             <span style={unlockLabel}>Password</span>
@@ -160,16 +276,27 @@ const Dashboard = () => {
               value={adminPassword}
               onChange={(event) => setAdminPassword(event.target.value)}
               style={filterInput}
-              placeholder="Enter admin password"
+              autoComplete="current-password"
+              required
             />
           </label>
 
-          {unlockError && <div style={unlockErrorBox}>{unlockError}</div>}
-          <button type="submit" style={actionPrimary}>Unlock Dashboard</button>
-          {/*<p style={unlockHint}>
-            Use the password from your environment variable VITE_DASHBOARD_PASSWORD, or the default local value pk-admin.
-          </p>*/}
+          {authMessage && <div style={unlockErrorBox}>{authMessage}</div>}
+          <button type="submit" style={actionPrimary}>Sign in</button>
         </form>
+      </div>
+    )
+  }
+
+  if (!isAdmin) {
+    return (
+      <div style={stateShell}>
+        <div style={unlockCard}>
+          <p style={eyebrow}>Admin access</p>
+          <h1 style={unlockTitle}>Access denied</h1>
+          <p style={lead}>{authMessage || 'This account is not authorized to access the dashboard.'}</p>
+          <button type="button" onClick={handleSignOut} style={actionPrimary}>Sign out</button>
+        </div>
       </div>
     )
   }
@@ -222,6 +349,7 @@ const Dashboard = () => {
           <button onClick={exportCsv} style={actionPrimary}>Download Report</button>
           <button onClick={fetchRegistrations} style={actionSecondary}>Refresh</button>
           {filterDate && <button onClick={() => setFilterDate('')} style={actionGhost}>Clear Date Filter</button>}
+          <button onClick={handleSignOut} style={actionGhost}>Sign out</button>
         </div>
       </div>
 
@@ -617,12 +745,6 @@ const unlockErrorBox = {
   border: '1px solid rgba(140, 61, 43, 0.2)',
   color: '#7d2f21',
   fontWeight: 700
-}
-
-const unlockHint = {
-  color: 'var(--muted)',
-  lineHeight: 1.6,
-  fontSize: '0.95rem'
 }
 
 export default Dashboard

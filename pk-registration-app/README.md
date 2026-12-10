@@ -1,16 +1,44 @@
-# React + Vite
+# Pastor's Kid Registration App
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Local development
 
-Currently, two official plugins are available:
+1. Install dependencies with `npm install`.
+2. Create `pk-registration-app/.env` with:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+   ```env
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-publishable-key
+   ```
 
-## React Compiler
+3. Start the app with `npm run dev`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The Supabase publishable key is intended for browser use. Never put a Supabase `service_role` or secret key in a `VITE_` variable.
 
-## Expanding the Oxlint configuration
+## Secure Supabase setup
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Run `supabase/registration-security.sql` in the Supabase SQL Editor. It enables row-level security, replaces existing policies on `registrations` and `admin_users`, allows anonymous registration inserts, and limits reading, updating, and deleting registrations to listed admins. It preserves registration rows but removes any previous policies on those two tables.
+
+Create the admin account without enabling public Auth sign-ups:
+
+1. In Supabase, create an email/password user under **Authentication → Users**.
+2. Copy that user's UUID and add it to the allowlist in the SQL Editor:
+
+   ```sql
+   insert into public.admin_users (user_id)
+   values ('replace-with-the-admin-user-uuid');
+   ```
+
+Only users listed in `admin_users` can access the dashboard data. The dashboard signs in through Supabase Auth; a client-side password is not used as authorization.
+
+## Vercel deployment
+
+- Set the Vercel **Root Directory** to `pk-registration-app`.
+- Use `npm run build` as the build command and `dist` as the output directory.
+- Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Vercel environment variables for the deployments you use.
+- Keep `.env` out of Git. Do not configure or deploy a service-role key.
+- `vercel.json` rewrites client-side routes such as `/register` to the app entry point.
+- After running the Supabase security SQL and creating an admin, disable Vercel deployment protection for Production only if the registration page should be public. The dashboard remains protected by Supabase Auth and row-level security. Preview deployments can stay protected.
+
+## Checks
+
+Run `npm run lint` and `npm run build` from this directory.

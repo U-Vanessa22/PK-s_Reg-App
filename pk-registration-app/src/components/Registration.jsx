@@ -71,10 +71,6 @@ const Registration = () => {
 
       setMessage('Registration received successfully.')
       setSubmitted(true)
-
-      window.setTimeout(() => {
-        navigate('/dashboard')
-      }, 2200)
     } catch (error) {
       setMessage(error.message)
       setLoading(false)
@@ -154,7 +150,7 @@ const Registration = () => {
             <p style={successIcon}>✓</p>
             <h2 style={successTitle}>Registration submitted</h2>
             <p style={choiceText}>{message}</p>
-            <p style={mutedLine}>Redirecting to dashboard...</p>
+            <p style={mutedLine}>Thank you for registering.</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} style={formBody}>
